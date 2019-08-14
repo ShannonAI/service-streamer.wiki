@@ -138,7 +138,16 @@ Transfer/sec:     11.65KB
 
 You get it! 
 
-With 128 concurrency, the QPS is up to 62 and the average latency is 1.92s. 
+With 128 concurrency, the QPS is up to 62(3.6x throughput) and the average latency is reduced to 1.92s(1.8x faster). 
 Most importantly, CUDA is all right.
+
+## What's More?
+
+- [Develop BERT Service in 5 Mintues](https://github.com/ShannonAI/service-streamer#develop-bert-service-in-5-mintues)
+- [Use multiple gpu worker with service-streamer](https://github.com/ShannonAI/service-streamer#distributed-gpu-worker)
+
+
+
+
 
 
