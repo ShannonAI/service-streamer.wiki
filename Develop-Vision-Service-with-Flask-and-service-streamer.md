@@ -1,22 +1,88 @@
-Following PyTorch tutorial [Deploying PyTorch and Building a REST API using Flask](https://pytorch.org/tutorials/intermediate/flask_rest_api_tutorial.html), we can build a simple vision service.
+## Start from PyTorch tutorial
+Following PyTorch tutorial [Deploying PyTorch and Building a REST API using Flask](https://pytorch.org/tutorials/intermediate/flask_rest_api_tutorial.html), 
+we can build a simple vision service with flask [example_vision/app.py](https://github.com/ShannonAI/service-streamer/blob/master/example_vision/app.py).
+
+Start the web service with Flask development server
+```bash
+cd example_vision
+python app.py
+```
+
+Then post the `cat.jpg` image to your server, then you'll see it's a [tabby](https://en.wikipedia.org/wiki/Tabby_cat)
+
+![cat](https://github.com/ShannonAI/service-streamer/blob/master/example_vision/cat.jpg?raw=true)
+
+```bash
+curl -F "file=@cat.jpg" http://localhost:5005/predict
+{"class_id":"n02123045","class_name":"tabby"}
+```
+
+## Wait a minute!
 
 Before putting it into production, we need to solve two issues:
 
-- One request are served at a time, it is much slower compared to local batch prediction 
-- It will cause cuda out-of-memory error on GPU when there are large concurrent requests
+- One request is served at a time, it is much slower compared to local batch prediction 
+- It will cause CUDA out-of-memory error on GPU when there are large concurrent requests
 
-> **_NOTE:_** ServiceStreamer is a middleware for web service of machine learning applications. Queue requests from users are sampled into mini-batches. ServiceStreamer can significantly enhance the overall performance of the web server by improving GPU utilization.
+Let's try triggering these issues with a professional benchmark tool [wrk](https://github.com/wg/wrk).
 
-Install Service-Streamer by running the following command:
+```
+# first build wrk yourself following the official guide
+...
+
+# post requests to your API with 128 concurrent connections
+./wrk -c 128 -d 20s --timeout=20s -s file.lua http://127.0.0.1:5005/predict
+```
+**Boom!** CUDA out of memory.
+```python
+  File "/home/liuxin/nlp/venv/lib/python3.6/site-packages/torch/nn/modules/container.py", line 92, in forward
+    input = module(input)
+  File "/home/liuxin/nlp/venv/lib/python3.6/site-packages/torch/nn/modules/module.py", line 493, in __call__
+    result = self.forward(*input, **kwargs)
+  File "/home/liuxin/nlp/venv/lib/python3.6/site-packages/torchvision/models/densenet.py", line 34, in forward
+    new_features = super(_DenseLayer, self).forward(x)
+  File "/home/liuxin/nlp/venv/lib/python3.6/site-packages/torch/nn/modules/container.py", line 92, in forward
+    input = module(input)
+  File "/home/liuxin/nlp/venv/lib/python3.6/site-packages/torch/nn/modules/module.py", line 493, in __call__
+    result = self.forward(*input, **kwargs)
+  File "/home/liuxin/nlp/venv/lib/python3.6/site-packages/torch/nn/modules/batchnorm.py", line 83, in forward
+    exponential_average_factor, self.eps)
+  File "/home/liuxin/nlp/venv/lib/python3.6/site-packages/torch/nn/functional.py", line 1697, in batch_norm
+    training, momentum, eps, torch.backends.cudnn.enabled
+RuntimeError: CUDA out of memory. Tried to allocate 20.00 MiB (GPU 0; 11.91 GiB total capacity; 10.76 GiB already allocated; 3.94 MiB free; 197.50 MiB cached)
+```
+Let's lower our concurrency expectation. 
+```
+./wrk -c 64 -d 20s --timeout=20s -s file.lua http://127.0.0.1:5005/predict 
+Running 20s test @ http://127.0.0.1:5005/predict
+  2 threads and 64 connections
+  Thread Stats   Avg      Stdev     Max   +/- Stdev
+    Latency     3.45s     1.61s    7.14s    81.40%
+    Req/Sec    18.51     14.80   101.00     76.97%
+  344 requests in 20.05s, 64.50KB read
+Requests/sec:     17.16
+Transfer/sec:      3.22KB
+```
+You'll see the QPS is 17 and average latency is 3.45s with 64 concurrency. A.k.a. only 17 requests are served per second when there are 64 concurrent users, and they need to wait for 3.45 seconds in averagy.
+
+## ServiceStreamer to rescue
+
+To solve the above two issues, we need to cache the requests in batches and schedule the prediction process. ``service_streamer`` middleware is here to help. It will solve these issues with a couple of lines of code.
+
+> **ServiceStreamer** is a middleware for web service of machine learning applications. Queued requests from users are sampled into mini-batches. ServiceStreamer can significantly enhance the overall performance of the webserver by improving GPU utilization.
+
+Install ServiceStreamer with pip
 
 ```bash
 pip install service_streamer 
 ```
 
-In this part, we will add Service-Streamer to our Flask API server for boosting the overall performance of the system. 
+## Boost your service in 3 minutes
+
+In this part, we will add ServiceStreamer to our Flask API server for boosting the overall performance of the system. 
 All source code and benchmark scripts are here [example_vision](https://github.com/ShannonAI/service-streamer/tree/master/example_vision).
 
-First, define `batch_prediction` function to handle batched images.
+First, define `batch_prediction` function to handle batched images ([example_vision/model.py](https://github.com/ShannonAI/service-streamer/blob/master/example_vision/model.py)).
 
 ```python
 def batch_prediction(image_bytes_batch):
@@ -28,7 +94,8 @@ def batch_prediction(image_bytes_batch):
     return [imagenet_class_index[str(i)] for i in predicted_ids]
 ```
 
-Then update ``predict`` method and utilize service-streamer from user requests.   
+Then upgrade ``predict`` api to `stream_predict`. Encapsulate `batch_prediction` function through `service_streamer`, 
+and invoke ``streamer.predict`` for user requests.
 
 ```python
 
@@ -38,8 +105,8 @@ from service_streamer import ThreadedStreamer
 
 streamer = ThreadedStreamer(batch_prediction, batch_size=64)
  
-@app.route('/predict', methods=['POST'])
-def predict():
+@app.route('/stream_predict', methods=['POST'])
+def stream_predict():
     if request.method == 'POST':
         file = request.files['file']
         img_bytes = file.read()
@@ -47,8 +114,31 @@ def predict():
         return jsonify({'class_id': class_id, 'class_name': class_name})
 ```
 
-Start your server as before. And also you can do api benchmark test with `wrk`:
+Start your server as before and test it.
+```
+python app.py
+
+curl -F "file=@cat.jpg" http://localhost:5005/stream_predict
+{"class_id":"n02123045","class_name":"tabby"}
+```
+
+Finally, let's do api benchmark again with `wrk`
 
 ```bash
-./wrk -t 2 -c 128 -d 20s --timeout=20s -s file.lua http://127.0.0.1:5005/predict
+./wrk -c 128 -d 20s --timeout=20s -s file.lua http://127.0.0.1:5005/stream_predict
+Running 20s test @ http://127.0.0.1:5005/stream_predict
+  2 threads and 128 connections
+  Thread Stats   Avg      Stdev     Max   +/- Stdev
+    Latency     1.92s   236.22ms   3.00s    94.22%
+    Req/Sec    97.09     99.71   340.00     75.79%
+  1245 requests in 20.06s, 233.58KB read
+Requests/sec:     62.07
+Transfer/sec:     11.65KB
 ```
+
+You get it! 
+
+With 128 concurrency, the QPS is up to 62 and the average latency is 1.92s. 
+Most importantly, CUDA is all right.
+
+
