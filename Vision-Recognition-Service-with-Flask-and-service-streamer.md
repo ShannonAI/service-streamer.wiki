@@ -1,4 +1,4 @@
-In this post, we will show how to empower a deep learning service with batching capabilities and the ability to support a high number of concurrent requests.
+In this post, we will show how to empower a deep learning service with batching capabilities to support a high number of concurrent requests.
 
 ## Start from PyTorch tutorial
 Following the PyTorch tutorial [`Deploying PyTorch and Building a REST API using Flask`](https://pytorch.org/tutorials/intermediate/flask_rest_api_tutorial.html), 
