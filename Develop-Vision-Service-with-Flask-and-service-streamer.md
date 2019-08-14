@@ -63,7 +63,7 @@ Running 20s test @ http://127.0.0.1:5005/predict
 Requests/sec:     17.16
 Transfer/sec:      3.22KB
 ```
-You'll see the QPS is 17 and average latency is 3.45s with 64 concurrency. A.k.a. only 17 requests are served per second when there are 64 concurrent users, and they need to wait for 3.45 seconds in averagy.
+You'll see the QPS is 17 and average latency is 3.45s with 64 concurrency. A.k.a. only 17 requests are served per second when there are 64 concurrent users, and they need to wait for 3.45 seconds on average.
 
 ## ServiceStreamer to rescue
 
@@ -122,7 +122,7 @@ curl -F "file=@cat.jpg" http://localhost:5005/stream_predict
 {"class_id":"n02123045","class_name":"tabby"}
 ```
 
-Finally, let's do api benchmark again with `wrk`
+Finally, let's do API benchmark again with `wrk`
 
 ```bash
 ./wrk -c 128 -d 20s --timeout=20s -s file.lua http://127.0.0.1:5005/stream_predict
@@ -144,7 +144,7 @@ Most importantly, CUDA is all right.
 ## What's More?
 
 - [Develop BERT Service in 5 Mintues](https://github.com/ShannonAI/service-streamer#develop-bert-service-in-5-mintues)
-- [Use multiple gpu worker with service-streamer](https://github.com/ShannonAI/service-streamer#distributed-gpu-worker)
+- [Use multiple GPU worker with service-streamer](https://github.com/ShannonAI/service-streamer#distributed-gpu-worker)
 
 
 
