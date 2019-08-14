@@ -1,6 +1,8 @@
+In this post, we will show how to empower a deep learning service with batching capabilities and the ability to support a high number of concurrent requests.
+
 ## Start from PyTorch tutorial
-Following PyTorch tutorial [Deploying PyTorch and Building a REST API using Flask](https://pytorch.org/tutorials/intermediate/flask_rest_api_tutorial.html), 
-we can build a simple vision service with flask [example_vision/app.py](https://github.com/ShannonAI/service-streamer/blob/master/example_vision/app.py).
+Following the PyTorch tutorial [`Deploying PyTorch and Building a REST API using Flask`](https://pytorch.org/tutorials/intermediate/flask_rest_api_tutorial.html), 
+we can build a simple vision recognition service with Flask [example_vision/app.py](https://github.com/ShannonAI/service-streamer/blob/master/example_vision/app.py).
 
 Start the web service with Flask development server
 ```bash
@@ -8,7 +10,7 @@ cd example_vision
 python app.py
 ```
 
-Then post the `cat.jpg` image to your server, then you'll see it's a [tabby](https://en.wikipedia.org/wiki/Tabby_cat)
+Post the `cat.jpg` image to your server, then you'll see it's a [tabby](https://en.wikipedia.org/wiki/Tabby_cat)
 
 ![cat](https://github.com/ShannonAI/service-streamer/blob/master/example_vision/cat.jpg?raw=true)
 
@@ -34,7 +36,7 @@ Let's try triggering these issues with a professional benchmark tool [wrk](https
 ./wrk -c 128 -d 20s --timeout=20s -s file.lua http://127.0.0.1:5005/predict
 ```
 **Boom!** CUDA out of memory.
-```python
+```
   File "/home/liuxin/nlp/venv/lib/python3.6/site-packages/torch/nn/modules/container.py", line 92, in forward
     input = module(input)
   File "/home/liuxin/nlp/venv/lib/python3.6/site-packages/torch/nn/modules/module.py", line 493, in __call__
@@ -79,7 +81,7 @@ pip install service_streamer
 
 ## Boost your service in 3 minutes
 
-In this part, we will add ServiceStreamer to our Flask API server for boosting the overall performance of the system. 
+In this part, we will add ServiceStreamer in our Flask API server to boost the overall performance of the system. 
 All source code and benchmark scripts are here [example_vision](https://github.com/ShannonAI/service-streamer/tree/master/example_vision).
 
 First, define `batch_prediction` function to handle batched images ([example_vision/model.py](https://github.com/ShannonAI/service-streamer/blob/master/example_vision/model.py)).
@@ -139,12 +141,12 @@ Transfer/sec:     11.65KB
 You get it! 
 
 With 128 concurrency, the QPS is up to 62(3.6x throughput) and the average latency is reduced to 1.92s(1.8x faster). 
-Most importantly, CUDA is all right.
+Most importantly, CUDA is safe and sound.
 
 ## What's More?
 
 - [Develop BERT Service in 5 Mintues](https://github.com/ShannonAI/service-streamer#develop-bert-service-in-5-mintues)
-- [Use multiple GPU worker with service-streamer](https://github.com/ShannonAI/service-streamer#distributed-gpu-worker)
+- [Use multiple GPU workers with service-streamer](https://github.com/ShannonAI/service-streamer#distributed-gpu-worker)
 
 
 
