@@ -69,7 +69,7 @@ You'll see the QPS is 17 and average latency is 3.45s with 64 concurrency. A.k.a
 
 ## ServiceStreamer to rescue
 
-To solve the above two issues, we need to cache the requests in batches and schedule the prediction process. ``service_streamer`` middleware is here to help. It will solve these issues with a couple of lines of code.
+To solve the issues mentioned above, we need to cache the requests in batches and schedule the prediction process. ``service_streamer`` middleware is here to help. It will solve these issues with a couple of lines of code.
 
 > **ServiceStreamer** is a middleware for web service of machine learning applications. Queued requests from users are sampled into mini-batches. ServiceStreamer can significantly enhance the overall performance of the webserver by improving GPU utilization.
 
